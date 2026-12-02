@@ -30,6 +30,9 @@ Garde le dossier `fonts/` à côté de `index.html` : la police est servie depui
 - **Couleur** (panneau de droite) : les 36 couleurs `NY_` de Dessons, ou une couleur perso.
 - **Affichage** : *Fantômes* montre tous les traits en transparence, pour se repérer dans l'animation ; *Pencil uniquement* réserve les doigts aux gestes.
 - **Timeline** : la bande au-dessus de la barre de lecture montre où vit chaque trait. Vitesse de lecture 0,25× à 1×, boucle, cadence (12 à 60 i/s, détectée automatiquement à la première lecture).
+- **Zone** : pour travailler sur un passage (3 à 10 s en général). Le bouton *Zone* ouvre au-dessus de la timeline une vue de toute la vidéo avec un cadre vert : glisse le cadre pour déplacer la zone, ses bords pour la raccourcir ou l'allonger. La timeline ne montre plus que la zone, pour se placer à l'image près, et la lecture reste dedans. Raccourcis *I* / *O* : début / fin de la zone à l'image courante.
+- **Boucle** : répète la lecture indéfiniment, la zone si elle est active, sinon toute la vidéo. Sans boucle, la lecture s'arrête à la fin de la zone.
+- **Zoom et déplacement** : pince à deux doigts pour zoomer (jusqu'à 800 %), glisse à un doigt pour te déplacer. À la souris ou au trackpad : molette = déplacer, pincement ou ⌘ + molette = zoom, bouton du milieu = déplacer. Le badge en haut à droite de la vidéo indique le zoom ; touche-le pour recentrer. Les traits restent nets à tous les zooms. Si *Pencil uniquement* est coupé (dessin au doigt), poser un deuxième doigt annule le trait commencé et passe en zoom.
 
 Les réglages s'appliquent aux nouveaux traits. Sur grand écran, les réglages du trait sont à gauche de la vidéo et les couleurs à droite ; sur un écran plus étroit, tout passe dans le panneau de droite, qu'on ouvre avec **Réglages**.
 
@@ -44,6 +47,9 @@ Les réglages s'appliquent aux nouveaux traits. Sur grand écran, les réglages 
 | ← → | image précédente / suivante |
 | B / N / E | plume / néon / gomme |
 | ⌘Z / ⇧⌘Z | annuler / rétablir |
+| Pincer / glisser 1 doigt | zoom / déplacer la vue |
+| I / O | début / fin de la zone |
+| + / − / 0 | zoom avant / arrière / recentrer |
 
 ## Enregistrer et exporter
 

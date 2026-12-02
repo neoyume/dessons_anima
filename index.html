@@ -43,9 +43,12 @@ header .sp{flex:1}
 .btn svg{width:18px;height:18px;fill:currentColor}
 main{display:flex;min-height:0;position:relative}
 #wrap{flex:1;min-width:0;position:relative;display:flex;align-items:center;justify-content:center;padding:12px;overflow:hidden}
-#stage{position:relative;display:none;background:#0a0a0c;border-radius:7px;box-shadow:0 0 0 1px var(--line);overflow:hidden}
-#stage video,#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-#stage canvas{touch-action:none;cursor:crosshair}
+#stage{position:relative;display:none;background:#0a0a0c;border-radius:7px;box-shadow:0 0 0 1px var(--line);overflow:hidden;transform-origin:50% 50%}
+#stage video{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* the drawing canvas covers the whole video area, not just the video: strokes stay sharp when zoomed */
+#cv{position:absolute;inset:0;width:100%;height:100%;display:none;touch-action:none;cursor:crosshair;z-index:2}
+#bView{position:absolute;top:20px;right:20px;z-index:6;display:none;height:34px;padding:0 12px;font-family:var(--mono);font-size:12px;background:rgba(0,48,47,.85)}
+#bView.show{display:inline-flex}
 #empty{text-align:center;max-width:460px;padding:28px 24px;background:var(--panel);border:1px dashed var(--line);border-radius:10px}
 #empty h2{font-size:24px;font-weight:400;color:var(--accent);margin:0 0 10px;filter:drop-shadow(0 0 6px rgba(0,255,0,.3))}
 #empty p{color:var(--text-dim);margin:0 0 20px;font-size:13px}
@@ -104,7 +107,11 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .tg input:checked+i:after{transform:translateX(20px);background:var(--accent)}
 .hint{color:var(--text-dim);font-size:11.5px;line-height:1.6}
 footer{display:flex;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid var(--line);background:var(--panel)}
-#tl{flex:1;min-width:120px;position:relative;height:40px;display:flex;flex-direction:column;justify-content:center}
+#tl{flex:1;min-width:120px;position:relative;min-height:40px;display:flex;flex-direction:column;justify-content:center}
+#ovW{position:relative;height:24px;margin:2px 0 4px;display:none;touch-action:none;cursor:grab}
+#tl.zone #ovW{display:block}
+#ov{width:100%;height:100%;display:block;border-radius:4px;background:var(--panel-2)}
+#ovHead{position:absolute;top:-2px;bottom:-2px;left:0;width:2px;margin-left:-1px;background:var(--text);pointer-events:none}
 #strip{width:100%;height:8px;display:block;border-radius:3px;background:var(--panel-2)}
 #seek{width:100%;margin:6px 0 0}
 #time{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:11px;color:var(--text-dim);min-width:96px;text-align:right;line-height:1.3}
@@ -187,7 +194,9 @@ select:hover{border-color:var(--accent)}
           <li>Tap 1 doigt : lecture / pause · tap 2 doigts : annuler.</li>
         </ul>
       </div>
-      <div id="stage"><video id="vid" playsinline webkit-playsinline preload="auto"></video><canvas id="cv"></canvas></div>
+      <div id="stage"><video id="vid" playsinline webkit-playsinline preload="auto"></video></div>
+      <canvas id="cv"></canvas>
+      <button class="btn" id="bView" title="Recentrer la vidéo (0)">100 %</button>
       <div id="banner"><span id="bnTxt"></span><button class="btn pri" id="bnYes">Restaurer</button><button class="btn" id="bnNo">Ignorer</button></div>
       <div id="rec"><i></i><span id="recTxt">Export</span></div>
     </div>
@@ -234,6 +243,8 @@ select:hover{border-color:var(--accent)}
         Les réglages s'appliquent aux nouveaux traits.<br>
         Durée en images, à la cadence choisie en bas à droite.<br>
         Clavier : espace = lecture, ← → = image, B / N / E = outil, ⌘Z / ⇧⌘Z.<br>
+        Zone : I / O = début / fin de la zone à l'image courante.<br>
+        Zoom : pince à deux doigts, glisse à un doigt pour te déplacer · molette = déplacer, ⌘ + molette = zoom · + / − / 0.<br>
         Tes traits sont gardés dans ce navigateur ; pour plus de sûreté, utilise Projet → Enregistrer.
       </div>
       </div></details>
@@ -245,10 +256,11 @@ select:hover{border-color:var(--accent)}
     <button class="btn ic" id="bPrev" title="Image précédente"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
     <button class="btn ic pri" id="bPlay" title="Lecture"><svg viewBox="0 0 24 24" id="playIc"><path d="M8 5v14l11-7z"/></svg></button>
     <button class="btn ic" id="bNext" title="Image suivante"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
-    <div id="tl"><canvas id="strip"></canvas><input type="range" id="seek" min="0" max="1" step="any" value="0"></div>
+    <div id="tl"><div id="ovW" title="Glisse le cadre pour déplacer la zone, ses bords pour la redimensionner"><canvas id="ov"></canvas><i id="ovHead"></i></div><canvas id="strip"></canvas><input type="range" id="seek" min="0" max="1" step="any" value="0"></div>
     <div id="time"><b>00:00.00</b>img 0</div>
     <select id="sRate" title="Vitesse"><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="0.75">0,75×</option><option value="1" selected>1×</option></select>
-    <button class="btn on hide-s" id="bLoop" title="Boucle">Boucle</button>
+    <button class="btn" id="bZone" title="Boucler une zone de la vidéo (I / O : début / fin ici)">Zone</button>
+    <button class="btn on" id="bLoop" title="Répéter la lecture indéfiniment">Boucle</button>
     <button class="btn hide-s" id="bMute" title="Son">Son</button>
     <select id="sFps" title="Cadence (images/s)">
       <option value="10">10 i/s</option><option value="12">12 i/s</option><option value="15">15 i/s</option><option value="23.976">23,976</option><option value="24">24 i/s</option><option value="25">25 i/s</option><option value="29.97">29,97</option><option value="30" selected>30 i/s</option><option value="50">50 i/s</option><option value="59.94">59,94</option><option value="60">60 i/s</option>
@@ -343,7 +355,7 @@ function strokePath(g, s, i0, n, wmul, color, tp) {
   g.stroke();
 }
 let scratch = null, sctx = null;
-function drawStroke(g, s, k, v, W, H) {
+function drawStroke(g, s, k, v, W, H, ox = 0, oy = 0) {
   let n = s.pts.length / 4, i0 = 0;
   if (v.lim !== Infinity) { let m = 0; while (m < n && s.pts[m*4+3] <= v.lim + 1e-4) m++; n = m; }
   if (v.lo !== -Infinity) { while (i0 < n && s.pts[i0*4+3] < v.lo) i0++; }
@@ -355,10 +367,10 @@ function drawStroke(g, s, k, v, W, H) {
   if (!direct) {
     if (!scratch || scratch.width !== W || scratch.height !== H) { scratch = document.createElement('canvas'); scratch.width = W; scratch.height = H; sctx = scratch.getContext('2d'); }
     const pad = s.size * (neon ? 3 : 1) + 2;
-    bx = Math.max(0, Math.floor((s.bb[0] - pad) * k)); by = Math.max(0, Math.floor((s.bb[1] - pad) * k));
-    bw = Math.min(W, Math.ceil((s.bb[2] + pad) * k)) - bx; bh = Math.min(H, Math.ceil((s.bb[3] + pad) * k)) - by;
+    bx = Math.max(0, Math.floor((s.bb[0] - pad) * k + ox)); by = Math.max(0, Math.floor((s.bb[1] - pad) * k + oy));
+    bw = Math.min(W, Math.ceil((s.bb[2] + pad) * k + ox)) - bx; bh = Math.min(H, Math.ceil((s.bb[3] + pad) * k + oy)) - by;
     if (bw <= 0 || bh <= 0) return;
-    sctx.setTransform(1,0,0,1,0,0); sctx.clearRect(bx, by, bw, bh); sctx.setTransform(k,0,0,k,0,0); t = sctx;
+    sctx.setTransform(1,0,0,1,0,0); sctx.clearRect(bx, by, bw, bh); sctx.setTransform(k,0,0,k,ox,oy); t = sctx;
   }
   if (neon) {
     t.save(); t.shadowColor = s.c; t.shadowBlur = s.size * 1.6 * k; strokePath(t, s, i0, n, 1, s.c, tp); t.restore();
@@ -368,61 +380,112 @@ function drawStroke(g, s, k, v, W, H) {
 }
 // draws all strokes visible at time T; returns how many were drawn
 function renderStrokes(g, W, H, T, k, opts = {}) {
-  let count = 0;
+  let count = 0; const ox = opts.ox || 0, oy = opts.oy || 0;
   for (const s of strokes) {
     if (s === opts.active) { // stroke being drawn: always show its head; a tail stroke already loses its oldest part
       const v = s.tail ? visInfo(s, T) : null;
-      drawStroke(g, s, k, v ? { a:1, lim:Infinity, lo:v.lo, tp:v.tp ? { lo:v.lo, hi:Math.max(T, s.t1) } : null } : FULL, W, H); count++; continue;
+      drawStroke(g, s, k, v ? { a:1, lim:Infinity, lo:v.lo, tp:v.tp ? { lo:v.lo, hi:Math.max(T, s.t1) } : null } : FULL, W, H, ox, oy); count++; continue;
     }
     const v = visInfo(s, T);
-    if (v) { drawStroke(g, s, k, v, W, H); count++; }
-    else if (opts.ghosts) drawStroke(g, s, k, { a:0.14 / Math.max(s.op, 0.01), lim:Infinity, lo:-Infinity, tp:null }, W, H);
+    if (v) { drawStroke(g, s, k, v, W, H, ox, oy); count++; }
+    else if (opts.ghosts) drawStroke(g, s, k, { a:0.14 / Math.max(s.op, 0.01), lim:Infinity, lo:-Infinity, tp:null }, W, H, ox, oy);
   }
   return count;
 }
 
 // ---------- layout & render ----------
+// L: fitted size of the video in the drawing area (css px); V: zoom and pan on top of it
+const L = { W:0, H:0, w:0, h:0, k0:1 }, V = { z:1, px:0, py:0 };
+const ZMAX = 8;
 function layout() {
   if (!vw) return;
-  const aw = wrap.clientWidth - 24, ah = wrap.clientHeight - 24;
-  const sc = Math.min(aw / vw, ah / vh);
-  const w = Math.max(10, Math.floor(vw * sc)), h = Math.max(10, Math.floor(vh * sc));
-  stage.style.width = w + 'px'; stage.style.height = h + 'px';
-  cv.width = Math.round(w * DPR); cv.height = Math.round(h * DPR);
+  L.W = wrap.clientWidth; L.H = wrap.clientHeight;
+  const sc = Math.min((L.W - 24) / vw, (L.H - 24) / vh);
+  L.w = Math.max(10, Math.floor(vw * sc)); L.h = Math.max(10, Math.floor(vh * sc)); L.k0 = L.w / vw;
+  stage.style.width = L.w + 'px'; stage.style.height = L.h + 'px';
+  cv.width = Math.round(L.W * DPR); cv.height = Math.round(L.H * DPR);
+  setView(V.z, V.px, V.py);
   dirty = true; stripDirty = true;
 }
+// video pixel → css px inside the drawing area: x * k + ox
+function viewMap() { return { k:L.k0 * V.z, ox:L.W / 2 + V.px - L.w * V.z / 2, oy:L.H / 2 + V.py - L.h * V.z / 2 }; }
+function setView(z, px, py) {
+  z = Math.min(ZMAX, Math.max(1, z));
+  // the video can't be pushed further than the area's edges: no panning at all when it fits
+  const mx = Math.max(0, (L.w * z - (L.W - 24)) / 2), my = Math.max(0, (L.h * z - (L.H - 24)) / 2);
+  const r2 = v => Math.round(v * 100) / 100;
+  V.z = z; V.px = r2(Math.min(mx, Math.max(-mx, px))); V.py = r2(Math.min(my, Math.max(-my, py)));
+  stage.style.transform = V.z === 1 && !V.px && !V.py ? '' : `translate(${V.px}px,${V.py}px) scale(${V.z})`;
+  const bv = $('#bView'); bv.textContent = Math.round(V.z * 100) + ' %'; bv.classList.toggle('show', ready && V.z > 1.001);
+  dirty = true;
+}
+// zoom to z keeping the video point (ux, uy) at (sx, sy), in css px inside the drawing area
+function setViewAnchored(z, ux, uy, sx, sy) {
+  z = Math.min(ZMAX, Math.max(1, z)); const k = L.k0 * z;
+  setView(z, sx - ux * k - L.W / 2 + L.w * z / 2, sy - uy * k - L.H / 2 + L.h * z / 2);
+}
+function zoomAt(f, sx, sy) {
+  const m = viewMap(); setViewAnchored(V.z * f, (sx - m.ox) / m.k, (sy - m.oy) / m.k, sx, sy);
+}
+const resetView = () => setView(1, 0, 0);
 new ResizeObserver(layout).observe(wrap);
 window.addEventListener('resize', () => { stripDirty = true; });
 
 function render() {
   ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0, 0, cv.width, cv.height);
-  const k = cv.width / vw; ctx.setTransform(k,0,0,k,0,0);
-  renderStrokes(ctx, cv.width, cv.height, vid.currentTime, k, { active:cur, ghosts:S.ghosts });
+  const m = viewMap(), d = cv.width / L.W, k = m.k * d, ox = m.ox * d, oy = m.oy * d;
+  ctx.save(); ctx.beginPath(); ctx.rect(ox, oy, vw * k, vh * k); ctx.clip(); // nothing outside the video
+  ctx.setTransform(k,0,0,k,ox,oy);
+  renderStrokes(ctx, cv.width, cv.height, vid.currentTime, k, { active:cur, ghosts:S.ghosts, ox, oy });
+  ctx.restore();
 }
 const seek = $('#seek'), timeEl = $('#time');
 let scrubbing = false, lastShown = -1;
+const ovHead = $('#ovHead');
 function updateTransport() {
   const t = vid.currentTime;
+  if (R.on && dur) ovHead.style.left = Math.min(100, t / dur * 100) + '%';
   if (!scrubbing) seek.value = t;
   if (t !== lastShown) { lastShown = t; timeEl.innerHTML = `<b>${fmt(t)}</b>img ${frameOf(t)}`; }
 }
-function drawStrip() {
-  const c = $('#strip'); const w = Math.round(c.clientWidth * DPR), h = Math.round(c.clientHeight * DPR);
-  if (!w || !h) return; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+// where each stroke lives, between times t0 and t1
+function paintStrip(c, t0, t1) {
+  const w = Math.round(c.clientWidth * DPR), h = Math.round(c.clientHeight * DPR);
+  if (!w || !h) return null; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   const g = c.getContext('2d'); g.clearRect(0, 0, w, h);
-  if (!dur) return; const N = maxFrame() + 1;
+  if (!dur || t1 <= t0) return g; const N = maxFrame() + 1, X = f => (f / S.fps - t0) / (t1 - t0) * w;
   for (const s of strokes) {
     const fs = frameOf(s.t0), fe = frameOf(s.t1);
     let a = fs, b = s.hold === -1 ? N : s.hold === Infinity ? N : fe + s.hold;
     if (s.hold === -1) a = 0;
-    g.globalAlpha = 0.28; g.fillStyle = s.c; g.fillRect(a / N * w, h * 0.25, Math.max(1, (b - a) / N * w), h * 0.5);
-    g.globalAlpha = 1; g.fillRect(fs / N * w, 0, Math.max(1.5 * DPR, (fe - fs + 1) / N * w), h);
+    g.globalAlpha = 0.28; g.fillStyle = s.c; g.fillRect(X(a), h * 0.25, Math.max(1, X(b) - X(a)), h * 0.5);
+    g.globalAlpha = 1; g.fillRect(X(fs), 0, Math.max(1.5 * DPR, X(fe + 1) - X(fs)), h);
   }
+  return g;
+}
+function drawStrip() {
+  paintStrip($('#strip'), R.on ? R.a : 0, R.on ? R.b : dur);
+  if (R.on) drawOverview();
   stripDirty = false;
+}
+// the whole video, the zone framed in green: drag the frame, or its edges
+function drawOverview() {
+  const c = $('#ov'), g = paintStrip(c, 0, dur); if (!g || !dur) return;
+  const w = c.width, h = c.height, xa = R.a / dur * w, xb = R.b / dur * w, hw = 5 * DPR;
+  g.globalAlpha = 1; g.fillStyle = 'rgba(0,25,24,.62)'; g.fillRect(0, 0, xa, h); g.fillRect(xb, 0, w - xb, h);
+  g.strokeStyle = '#00ff00'; g.lineWidth = 2 * DPR; g.strokeRect(xa + DPR, DPR, Math.max(0, xb - xa - 2 * DPR), h - 2 * DPR);
+  g.fillStyle = '#00ff00'; g.fillRect(xa, 0, hw, h); g.fillRect(xb - hw, 0, hw, h);
+  const txt = (R.b - R.a).toFixed(1).replace('.', ',') + ' s';
+  g.font = `${11 * DPR}px ${getComputedStyle(document.body).getPropertyValue('--mono') || 'monospace'}`; g.textBaseline = 'middle';
+  const tw = g.measureText(txt).width;
+  g.fillStyle = '#f3efe9';
+  if (xb - xa > tw + 4 * hw) { g.textAlign = 'center'; g.fillText(txt, (xa + xb) / 2, h / 2); }
+  else if (xb + tw + 2 * hw < w) { g.textAlign = 'left'; g.fillText(txt, xb + hw, h / 2); }
+  else { g.textAlign = 'right'; g.fillText(txt, xa - hw, h / 2); }
 }
 function loop() {
   if (ready && !exporting && (dirty || !vid.paused || cur)) { render(); dirty = false; }
-  if (ready) updateTransport();
+  if (ready) { zoneTick(); updateTransport(); }
   if (stripDirty && ready) drawStrip();
   requestAnimationFrame(loop);
 }
@@ -448,9 +511,10 @@ function redo() {
 
 // ---------- input ----------
 let active = null, activeType = null, rect = null, sm = null, lastT = 0, eraseGroup = null;
-const touches = new Map(); let tap = null;
+// finger gestures: tap (play, undo, redo), one finger drags the view, two fingers pinch-zoom
+const touches = new Map(); let tap = null, gs = null, mpan = null, fingerDown = null;
 const pres = e => e.pointerType === 'pen' ? (e.pressure || 0.5) : 1;
-const toVid = e => ({ x:(e.clientX - rect.left) / rect.width * vw, y:(e.clientY - rect.top) / rect.height * vh });
+const toVid = e => { const m = viewMap(); return { x:(e.clientX - rect.left - m.ox) / m.k, y:(e.clientY - rect.top - m.oy) / m.k }; };
 
 function startStroke(e) {
   const t = vid.currentTime; lastT = t;
@@ -478,7 +542,7 @@ function moveStroke(e) {
   dirty = true;
 }
 function eraseAt(e) {
-  const p = toVid(e), r = 14 * vw / rect.width, T = vid.currentTime;
+  const p = toVid(e), r = 14 / viewMap().k, T = vid.currentTime;
   for (let i = strokes.length - 1; i >= 0; i--) {
     const s = strokes[i];
     if (!visInfo(s, T) && !S.ghosts) continue;
@@ -488,6 +552,35 @@ function eraseAt(e) {
     for (let j = 0; j < q.length; j += 4) { const dx = q[j] - p.x, dy = q[j+1] - p.y; if (dx*dx + dy*dy <= rr*rr) { hit = true; break; } }
     if (hit) { strokes.splice(i, 1); eraseGroup.push({ s, idx:i }); dirty = true; stripDirty = true; }
   }
+}
+// a second finger while drawing with a finger: it was a gesture, the stroke is dropped
+function cancelActive() {
+  const id = active; active = null; activeType = null;
+  try { if (cv.hasPointerCapture(id)) cv.releasePointerCapture(id); } catch (_) {}
+  if (S.tool === 'eraser') { if (eraseGroup && eraseGroup.length) pushHist({ type:'erase', items:eraseGroup }); eraseGroup = null; }
+  else if (cur) { const i = strokes.indexOf(cur); if (i >= 0) strokes.splice(i, 1); cur = null; dirty = true; }
+}
+function gestureCenter() {
+  const ps = [...touches.values()]; let x = 0, y = 0;
+  for (const q of ps) { x += q.cx; y += q.cy; } x /= ps.length; y /= ps.length;
+  return { x, y, n:ps.length, d:ps.length >= 2 ? Math.hypot(ps[0].cx - ps[1].cx, ps[0].cy - ps[1].cy) : 0 };
+}
+// taken again each time a finger lands or lifts, so the view never jumps
+function snapGesture() {
+  if (!touches.size) { gs = null; return; }
+  const c = gestureCenter(), m = viewMap(), r = cv.getBoundingClientRect();
+  gs = { c, z:V.z, left:r.left, top:r.top, ux:(c.x - r.left - m.ox) / m.k, uy:(c.y - r.top - m.oy) / m.k };
+}
+function moveGesture() {
+  if (!gs || !tap || !tap.moved || !ready) return;
+  const c = gestureCenter();
+  const z = c.n >= 2 && gs.c.n >= 2 && gs.c.d > 10 ? gs.z * c.d / gs.c.d : V.z;
+  setViewAnchored(z, gs.ux, gs.uy, c.x - gs.left, c.y - gs.top);
+}
+function addTouch(e, x0 = e.clientX, y0 = e.clientY, t0 = performance.now()) {
+  if (!touches.size) tap = { t:t0, max:0, moved:false };
+  touches.set(e.pointerId, { x:x0, y:y0, cx:e.clientX, cy:e.clientY });
+  tap.max = Math.max(tap.max, touches.size); snapGesture();
 }
 function finishActive() {
   if (active === null) return;
@@ -499,9 +592,14 @@ function finishActive() {
 function down(e) {
   if (!ready || exporting) return;
   e.preventDefault();
-  if (e.pointerType === 'touch' && S.pencilOnly) {
-    if (!touches.size) tap = { t:performance.now(), max:0, moved:false };
-    touches.set(e.pointerId, { x:e.clientX, y:e.clientY }); tap.max = Math.max(tap.max, touches.size); return;
+  if (e.pointerType === 'touch') {
+    if (!S.pencilOnly && active !== null && activeType === 'touch' && fingerDown) { // fingers draw: a second finger turns it into a gesture
+      const f = fingerDown; cancelActive(); addTouch({ pointerId:f.id, clientX:f.cx, clientY:f.cy }, f.x, f.y, f.t);
+    }
+    if (S.pencilOnly || touches.size) { addTouch(e); return; }
+  }
+  if (e.pointerType === 'mouse' && e.button === 1) { // middle button drags the view
+    mpan = { id:e.pointerId, x:e.clientX, y:e.clientY, px:V.px, py:V.py }; try { cv.setPointerCapture(e.pointerId); } catch (_) {} return;
   }
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (active !== null) {
@@ -509,12 +607,19 @@ function down(e) {
     if (e.pointerType === 'pen' || activeType === e.pointerType) finishActive(); else return;
   }
   active = e.pointerId; activeType = e.pointerType; rect = cv.getBoundingClientRect();
+  fingerDown = e.pointerType === 'touch' ? { id:e.pointerId, x:e.clientX, y:e.clientY, cx:e.clientX, cy:e.clientY, t:performance.now() } : null;
   try { cv.setPointerCapture(e.pointerId); } catch (_) {}
   if (S.tool === 'eraser') { eraseGroup = []; eraseAt(e); } else startStroke(e);
 }
 cv.addEventListener('pointerdown', down);
 cv.addEventListener('pointermove', e => {
-  if (touches.has(e.pointerId)) { const o = touches.get(e.pointerId); if (Math.hypot(e.clientX - o.x, e.clientY - o.y) > 12 && tap) tap.moved = true; return; }
+  if (touches.has(e.pointerId)) {
+    const o = touches.get(e.pointerId); o.cx = e.clientX; o.cy = e.clientY;
+    if (tap && !tap.moved && Math.hypot(e.clientX - o.x, e.clientY - o.y) > 12) tap.moved = true;
+    moveGesture(); return;
+  }
+  if (mpan && e.pointerId === mpan.id) { setView(V.z, mpan.px + e.clientX - mpan.x, mpan.py + e.clientY - mpan.y); return; }
+  if (fingerDown && e.pointerId === fingerDown.id) { fingerDown.cx = e.clientX; fingerDown.cy = e.clientY; }
   // pointerdown swallowed by the browser (fast successive strokes on iPad): pick the stroke up on the first contact move
   if (e.pointerId !== active && e.pointerType === 'pen' && (e.buttons & 1)) { down(e); return; }
   if (e.pointerId !== active) return;
@@ -523,12 +628,14 @@ cv.addEventListener('pointermove', e => {
 });
 function up(e) {
   if (touches.has(e.pointerId)) {
-    touches.delete(e.pointerId);
+    if (e.type === 'lostpointercapture') return; // a finger stroke turned into a gesture: that finger is still down
+    touches.delete(e.pointerId); snapGesture();
     if (!touches.size && tap) { const dt = performance.now() - tap.t;
       if (dt < 350 && !tap.moved && e.type === 'pointerup') { if (tap.max === 1) togglePlay(); else if (tap.max === 2) undo(); else if (tap.max >= 3) redo(); }
       tap = null; }
     return;
   }
+  if (mpan && e.pointerId === mpan.id) { mpan = null; return; }
   if (e.pointerId !== active) return;
   finishActive();
 }
@@ -537,14 +644,106 @@ cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); 
 // recognisers can delay or eat Apple Pencil strokes (pointer events still fire normally afterwards)
 for (const ev of ['touchstart', 'touchmove', 'touchend']) cv.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive:false });
 document.addEventListener('gesturestart', e => e.preventDefault());
+// trackpad / mouse wheel: scroll drags the view, pinch (or ⌘ / ctrl + wheel) zooms under the pointer
+let wheelZoomAt = 0;
+wrap.addEventListener('wheel', e => {
+  if (!ready || exporting) return; e.preventDefault();
+  const r = cv.getBoundingClientRect(), u = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? L.H : 1;
+  if (e.ctrlKey || e.metaKey) { wheelZoomAt = performance.now(); zoomAt(Math.exp(-e.deltaY * u * 0.01), e.clientX - r.left, e.clientY - r.top); }
+  else setView(V.z, V.px - e.deltaX * u, V.py - e.deltaY * u);
+}, { passive:false });
+// Safari on a Mac: trackpad pinch comes as gesture events (on iPad, touches already handle it)
+let gScale = 1;
+wrap.addEventListener('gesturestart', e => { gScale = 1; });
+wrap.addEventListener('gesturechange', e => {
+  e.preventDefault();
+  if (!ready || touches.size || performance.now() - wheelZoomAt < 300) return;
+  const r = cv.getBoundingClientRect(), x = e.clientX ? e.clientX - r.left : L.W / 2, y = e.clientY ? e.clientY - r.top : L.H / 2;
+  zoomAt(e.scale / gScale, x, y); gScale = e.scale;
+});
+$('#bView').onclick = e => { resetView(); e.currentTarget.blur(); };
 document.addEventListener('dblclick', e => e.preventDefault());
 
 // ---------- playback ----------
 function togglePlay() {
   if (!ready || exporting) return;
-  if (vid.paused) { if (vid.ended || vid.currentTime >= dur - 0.01) vid.currentTime = 0; vid.play().catch(() => toast('Lecture refusée — touche ▶ à nouveau')); }
+  if (vid.paused) {
+    if (R.on) { const t = vid.currentTime; if (t < R.a - 1e-3 || t >= R.b - 0.5 / S.fps) seekVid(R.a); }
+    else if (vid.ended || vid.currentTime >= dur - 0.01) vid.currentTime = 0;
+    vid.play().catch(() => toast('Lecture refusée — touche ▶ à nouveau'));
+  }
   else vid.pause();
 }
+function seekVid(t) { vid.currentTime = Math.min(dur, Math.max(0, t)); dirty = true; }
+
+// ---------- zone: loop part of the video ----------
+// R.a, R.b: start and end of the zone in seconds. With the zone on, the timeline shows only the zone
+// and playback stays inside it: back to the start when Boucle is on, stops at the end otherwise
+const R = { on:false, a:0, b:0 }, ZMIN = 0.5;
+let wrapAt = 0;
+function applyRange() {
+  seek.min = R.on ? R.a : 0; seek.max = R.on ? R.b : (dur || 1);
+  stripDirty = true;
+}
+function setZone(on) {
+  R.on = !!on && dur > ZMIN;
+  if (R.on && !(R.b - R.a >= ZMIN && R.b <= dur + 1e-6)) { // a new zone: 5 s from the current image
+    const t = vid.currentTime; R.a = t; R.b = Math.min(dur, t + 5);
+    if (R.b - R.a < 3) { R.b = Math.min(dur, Math.max(R.b, ZMIN)); R.a = Math.max(0, R.b - 5); }
+  }
+  $('#tl').classList.toggle('zone', R.on); $('#bZone').classList.toggle('on', R.on);
+  vid.loop = S.loop && !R.on;
+  applyRange();
+  if (R.on) { const t = vid.currentTime; if (t < R.a || t > R.b) seekVid(R.a); }
+}
+function setZonePoint(which) {
+  if (!ready || exporting || dur <= ZMIN) return;
+  const t = vid.currentTime;
+  if (!R.on) setZone(true);
+  if (which === 'a') { R.a = Math.min(t, dur - ZMIN); if (R.b - R.a < ZMIN) R.b = Math.min(dur, R.a + 5); }
+  else { R.b = Math.max(t, ZMIN); if (R.b - R.a < ZMIN) R.a = Math.max(0, R.b - 5); }
+  applyRange();
+}
+function zoneTick() {
+  if (!R.on || exporting || vid.paused || performance.now() - wrapAt < 400) return;
+  const t = vid.currentTime;
+  if (t >= R.b || t < R.a - 0.05) {
+    if (S.loop || t < R.a) { wrapAt = performance.now(); seekVid(R.a); }
+    else { vid.pause(); seekVid(R.b - 0.5 / S.fps); }
+  }
+}
+vid.addEventListener('seeked', () => { wrapAt = 0; });
+vid.addEventListener('ended', () => { if (!exporting && R.on && S.loop) { seekVid(R.a); vid.play().catch(() => {}); } });
+$('#bZone').onclick = e => { setZone(!R.on); e.currentTarget.blur(); };
+const ovW = $('#ovW'); let ovDrag = null;
+function zonePreview(mode) { if (vid.paused) seekVid(mode === 'b' ? R.b - 0.5 / S.fps : R.a); }
+ovW.addEventListener('pointerdown', e => {
+  if (!ready || !R.on || exporting) return; e.preventDefault();
+  const r = ovW.getBoundingClientRect(), x = e.clientX - r.left, sec = dur / r.width;
+  const xa = R.a / sec, xb = R.b / sec, da = Math.abs(x - xa), db = Math.abs(x - xb), grab = 16;
+  let mode;
+  if (da <= grab && da <= db) mode = 'a';
+  else if (db <= grab) mode = 'b';
+  else if (x > xa && x < xb) mode = 'move';
+  else { const len = R.b - R.a, a = Math.min(dur - len, Math.max(0, x * sec - len / 2)); R.a = a; R.b = a + len; mode = 'move'; applyRange(); }
+  ovDrag = { id:e.pointerId, mode, x0:x, a0:R.a, b0:R.b, sec };
+  try { ovW.setPointerCapture(e.pointerId); } catch (_) {}
+  ovW.style.cursor = 'grabbing'; zonePreview(mode);
+});
+ovW.addEventListener('pointermove', e => {
+  if (!ovDrag || e.pointerId !== ovDrag.id) return;
+  const d = ovDrag, dt = (e.clientX - ovW.getBoundingClientRect().left - d.x0) * d.sec;
+  if (d.mode === 'a') R.a = Math.min(R.b - ZMIN, Math.max(0, d.a0 + dt));
+  else if (d.mode === 'b') R.b = Math.max(R.a + ZMIN, Math.min(dur, d.b0 + dt));
+  else { const len = d.b0 - d.a0, a = Math.min(dur - len, Math.max(0, d.a0 + dt)); R.a = a; R.b = a + len; }
+  applyRange(); zonePreview(d.mode);
+});
+const ovUp = e => {
+  if (!ovDrag || e.pointerId !== ovDrag.id) return;
+  ovDrag = null; ovW.style.cursor = '';
+  const t = vid.currentTime; if (t < R.a || t > R.b) seekVid(R.a);
+};
+ovW.addEventListener('pointerup', ovUp); ovW.addEventListener('pointercancel', ovUp);
 function stepFrame(d) {
   if (!ready || exporting) return; vid.pause();
   const f = Math.min(maxFrame(), Math.max(0, frameOf(vid.currentTime) + d));
@@ -561,7 +760,7 @@ seek.addEventListener('input', () => { scrubbing = true; if (ready) { vid.curren
 seek.addEventListener('change', () => { scrubbing = false; });
 seek.addEventListener('pointerup', () => { scrubbing = false; });
 $('#sRate').onchange = e => { S.rate = +e.target.value; vid.playbackRate = S.rate; };
-$('#bLoop').onclick = e => { S.loop = !S.loop; vid.loop = S.loop; e.currentTarget.classList.toggle('on', S.loop); };
+$('#bLoop').onclick = e => { S.loop = !S.loop; vid.loop = S.loop && !R.on; e.currentTarget.classList.toggle('on', S.loop); e.currentTarget.blur(); };
 $('#bMute').onclick = e => { vid.muted = !vid.muted; e.currentTarget.classList.toggle('on', vid.muted); e.currentTarget.textContent = vid.muted ? 'Muet' : 'Son'; };
 const sFps = $('#sFps');
 function setFps(f, auto) { S.fps = f; sFps.value = String(f); if (!auto) S.fpsAuto = false; dirty = true; stripDirty = true; }
@@ -570,6 +769,7 @@ sFps.onchange = () => setFps(+sFps.value, false);
 // detect frame rate from the first frames played
 let fpsSamples = [], lastMT = null;
 function rvfc(now, meta) {
+  zoneTick();
   if (!vid.paused && S.fpsAuto && vid.playbackRate === 1 && fpsSamples.length < 40) {
     if (lastMT !== null) { const d = meta.mediaTime - lastMT; if (d > 0.005 && d < 0.2) fpsSamples.push(d); }
     if (fpsSamples.length === 40) {
@@ -594,6 +794,11 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'e') selectTool('eraser');
   else if (e.key === 'b') selectTool('pen');
   else if (e.key === 'n') selectTool('neon');
+  else if (e.key === 'i') setZonePoint('a');
+  else if (e.key === 'o') setZonePoint('b');
+  else if (ready && (e.key === '+' || e.key === '=')) zoomAt(1.25, L.W / 2, L.H / 2);
+  else if (ready && e.key === '-') zoomAt(1 / 1.25, L.W / 2, L.H / 2);
+  else if (ready && e.key === '0') resetView();
 });
 
 // ---------- video loading ----------
@@ -605,14 +810,16 @@ function loadVideo(file) {
   vidURL = URL.createObjectURL(file); fileName = file.name || 'video';
   ready = false; strokes = []; undoS = []; redoS = []; cur = null; fpsSamples = []; lastMT = null; S.fpsAuto = true;
   $('#banner').classList.remove('open');
+  R.on = false; R.a = R.b = 0; $('#tl').classList.remove('zone'); $('#bZone').classList.remove('on');
   vid.src = vidURL; vid.loop = S.loop; vid.playbackRate = S.rate; vid.load();
 }
 vid.addEventListener('loadedmetadata', () => {
   vw = vid.videoWidth; vh = vid.videoHeight; dur = vid.duration;
   if (!vw || !vh) { toast('Vidéo illisible'); return; }
   if (!isFinite(dur)) dur = 0;
-  seek.max = dur || 1; vid.playbackRate = S.rate;
-  $('#empty').style.display = 'none'; stage.style.display = 'block';
+  vid.playbackRate = S.rate; setZone(false);
+  $('#empty').style.display = 'none'; stage.style.display = 'block'; cv.style.display = 'block';
+  V.z = 1; V.px = V.py = 0;
   const def = Math.max(2, Math.round(Math.max(vw, vh) / 240)); S.size = def; $('#iSize').value = def; $('#vSize').textContent = def;
   layout(); ready = true; dirty = true; stripDirty = true;
   checkAutosave();
