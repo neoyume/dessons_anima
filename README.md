@@ -54,7 +54,26 @@ Les réglages s'appliquent aux nouveaux traits. Sur grand écran, les réglages 
   - *Dessins seuls* : une image PNG transparente par frame, dans un `.zip`, pour After Effects, Dreams, etc. ;
   - *Dessins sur fond vert* (`.mp4`), pour une incrustation chroma key. Évite alors la couleur `NY_melonsoda` : c'est le même vert que le fond, elle disparaîtrait à l'incrustation.
 
+  - *Blender, Grease Pencil* (`.json`) : les traits en vecteurs, à importer dans Blender (voir plus bas). C'est le même fichier que *Projet → Enregistrer*.
+
 Les exports vidéo se font en temps réel : la vidéo est rejouée du début à la fin pendant l'enregistrement, garde l'onglet ouvert.
+
+## Importer dans Blender
+
+Le dossier [`blender/`](blender/) contient un add-on qui transforme un projet dessons_anima en objet **Grease Pencil animé** (Blender 4.3 ou plus récent). Tu dessines sur l'iPad, tu envoies le `.json` sur l'ordinateur (AirDrop, iCloud Drive…), et tu l'importes dans Blender.
+
+**Installer l'add-on** (une seule fois) : dans Blender, *Édition → Préférences → Add-ons*, menu ⌄ en haut à droite → *Install from Disk…*, choisis `blender/dessons_anima_import.py`, puis coche-le.
+
+**Importer** : *Fichier → Importer → dessons_anima (.json)*. Options :
+- *Hauteur de l'image* : la taille de la vidéo dans la scène (2 m par défaut) ;
+- *Régler la scène* : cadence, résolution, durée, fond transparent et rendu couleur *Standard* d'après le projet ;
+- *Ajouter une caméra* : caméra orthographique cadrée sur la vidéo ;
+- *Vidéo en fond de caméra* : si la vidéo est dans le même dossier que le `.json`, elle s'affiche derrière les traits dans la vue caméra.
+
+Ce que tu retrouves dans Blender :
+- chaque trait garde sa couleur, son opacité et la pression du Pencil (épaisseur point par point) ;
+- l'animation est identique à l'appli : durée de vie, fondu, tracé progressif, effacement progressif. Une image clé est créée à chaque image où le dessin change ;
+- un matériau par outil et par couleur, par exemple `dessons Plume #E6267A` (un néon en utilise trois : halo, corps, cœur). Pour une texture de brush, passe le *Style* du matériau en *Texture* et choisis une image : le trait garde sa couleur et la texture lui donne son grain (sa transparence sert de masque). Si tu réimportes le projet, les matériaux existants sont réutilisés, tes textures restent.
 
 ## Navigateurs
 

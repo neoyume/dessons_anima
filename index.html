@@ -162,6 +162,7 @@ select:hover{border-color:var(--accent)}
       <button class="it" id="eComp">Vidéo + dessins (.mp4)<small>Ta vidéo avec les traits incrustés · se fait en temps réel</small></button>
       <button class="it" id="ePng">Dessins seuls, PNG transparents (.zip)<small>Une image par frame, fond transparent · pour Dreams, AE…</small></button>
       <button class="it" id="eGreen">Dessins sur fond vert (.mp4)<small>Pour une incrustation chroma key · temps réel</small></button>
+      <button class="it" id="eBlend">Blender, Grease Pencil (.json)<small>Les traits en vecteurs, animés · à importer avec l'add-on dessons_anima</small></button>
       <div class="sep"></div>
       <label class="tg"><div>Inclure le son<small>Pour l'export vidéo + dessins</small></div><input type="checkbox" id="oAudio" checked><i></i></label>
     </div>
@@ -684,13 +685,16 @@ Object.values(pops).forEach(p => p.addEventListener('click', ev => ev.stopPropag
 document.addEventListener('click', closePops);
 $('#bPanel').onclick = () => $('#panel').classList.toggle('open');
 
-$('#pSave').onclick = async () => {
+// the project file is also what the Blender add-on imports (blender/dessons_anima_import.py)
+const saveProject = async () => {
   closePops(); if (!ready) return toast("Ouvre d'abord une vidéo");
   if (!strokes.length) return toast('Aucun trait à enregistrer');
   try { const r = await saveFile(baseName() + '_dessons_anima.json', new Blob([serialize()], { type:'application/json' }));
     if (r === 'declined') toast('Enregistrement annulé'); else if (r === 'busy') toast('Une fenêtre est déjà ouverte, réessaie'); }
   catch (e) { toast("Impossible d'enregistrer (" + e.message + ')'); }
 };
+$('#pSave').onclick = saveProject;
+$('#eBlend').onclick = saveProject;
 $('#pLoad').onclick = () => { closePops(); if (!ready) return toast("Ouvre d'abord la vidéo correspondante"); $('#fProj').click(); };
 $('#fProj').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
